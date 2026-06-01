@@ -145,3 +145,9 @@ data/*.csv
 backend/data/*.csv
 backend/__pycache__/
 frontend/__pycache__/
+
+# Exclude bank statement uploads and temporary Excel sheets
+data/uploads/
+*.xlsx
+*.xls
+
