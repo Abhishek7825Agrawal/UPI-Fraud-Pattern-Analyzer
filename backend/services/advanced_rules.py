@@ -12,11 +12,97 @@ Each check function returns:
     flag  is a human-readable forensic explanation string
 
 Author  : A.E.G.I.S Cyber Fraud Engine
-Version : 4.0 — 55-aspect build
+Version : 4.1 — E05 graph-hop layering fix
 """
+
+import bisect
+from collections import deque
 
 import pandas as pd
 import numpy as np
+
+# ─── Module-level layering index cache ───────────────────────────────────────
+# Keyed by id(df) so it is built once per dataset and reused for all row calls.
+# Structure: { account_id: (timestamps_list, receivers_list) }
+# Both lists are sorted ascending by timestamp for bisect lookups.
+_layering_index_cache: dict = {}
+
+
+def _build_layering_index(df: pd.DataFrame) -> dict:
+    """
+    Build a sender → (sorted timestamps, corresponding receivers) index.
+    Uses pandas groupby — O(n log n), called at most once per unique df object.
+    """
+    df_id = id(df)
+    if df_id in _layering_index_cache:
+        return _layering_index_cache[df_id]
+
+    index: dict = {}
+    # Work only on the three columns we need; sort once globally
+    slim = (
+        df[['sender_id', 'timestamp', 'receiver_id']]
+        .sort_values('timestamp')
+    )
+    for sender, grp in slim.groupby('sender_id', sort=False):
+        index[sender] = (
+            list(grp['timestamp']),    # already sorted
+            list(grp['receiver_id']),
+        )
+
+    _layering_index_cache[df_id] = index
+    return index
+
+
+def _compute_layering_depth(
+    receiver_id: str,
+    receipt_time,
+    index: dict,
+    window_minutes: int = 60,
+    max_depth: int = 5,
+) -> int:
+    """
+    BFS from *receiver_id* forward in time: count how many hops the funds
+    travel within *window_minutes* of each receipt event.
+
+    Returns the maximum hop depth reached (0 = no onward forwarding detected).
+
+    Complexity: O(depth × branching_factor × log m) per call.
+    For typical fraud chains (depth ≤ 5, branching ≤ 3) this is negligible.
+    """
+    window = pd.Timedelta(minutes=window_minutes)
+    visited: set = set()
+    # Queue entries: (account_id, time_when_funds_arrived, current_depth)
+    queue: deque = deque([(receiver_id, receipt_time, 0)])
+    max_hops_seen = 0
+
+    while queue:
+        account, arrived_at, depth = queue.popleft()
+
+        if account in visited or depth >= max_depth:
+            continue
+        visited.add(account)
+
+        sends = index.get(account)
+        if not sends:
+            continue
+
+        timestamps, receivers = sends
+        window_end = arrived_at + window
+
+        # Binary-search for the first send at or after arrived_at
+        lo = bisect.bisect_left(timestamps, arrived_at)
+        for i in range(lo, len(timestamps)):
+            ts = timestamps[i]
+            if ts > window_end:
+                break                      # list is sorted; no later entries qualify
+            recv = receivers[i]
+            hop = depth + 1
+            if hop > max_hops_seen:
+                max_hops_seen = hop
+            if recv not in visited:
+                queue.append((recv, ts, hop))
+
+    return max_hops_seen
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -421,16 +507,57 @@ def check_e04_high_value_single_transaction(row, df):
 
 
 def check_e05_money_layering(row, df):
-    """E05: Device ID contains 'layer' keyword — explicitly tagged layering in cyber-cell data."""
-    device_id = str(row.get('device_id', ''))
-    if 'layer' in device_id.lower():
+    """
+    E05: Money Layering via graph hop count.
+
+    Detects whether the *receiver* of this transaction subsequently forwards
+    funds to another account within 60 minutes (Layer 2), and whether that
+    account also forwards within 60 minutes (Layer 3), and so on up to Layer 5.
+
+    Uses a pre-built, cached sender-index (built once per dataset via
+    _build_layering_index) so there is zero redundant work across the ~n row
+    calls made by run_all_advanced_checks.
+
+    Scores:
+        Layer 2 (1 onward hop)  → 5.0
+        Layer 3 (2 onward hops) → 7.0
+        Layer 4+ (3+ hops)      → 9.0
+    """
+    receiver_id  = row.get('receiver_id', '')
+    receipt_time = row.get('timestamp')
+
+    # Guard: need a valid timestamp to do time-windowed BFS
+    if not receiver_id or receipt_time is None:
+        return (0.0, "")
+
+    # Ensure receipt_time is a pd.Timestamp (handles string edge cases)
+    if not isinstance(receipt_time, pd.Timestamp):
         try:
-            layer_num = int(''.join(filter(str.isdigit, device_id)))
-            if layer_num >= 3:
-                return (8.0, f"[E05·LAYERING] Money trail Layer-{layer_num} — deep layering indicates money laundering (PMLA)")
-            return (5.0, f"[E05·LAYERING] Money trail Layer-{layer_num} — funds moving through intermediary accounts")
-        except (ValueError, TypeError):
-            return (4.0, f"[E05·LAYERING] Device tagged as '{device_id}' — intermediary/layering indicator")
+            receipt_time = pd.Timestamp(receipt_time)
+        except Exception:
+            return (0.0, "")
+
+    index = _build_layering_index(df)
+    hops  = _compute_layering_depth(receiver_id, receipt_time, index)
+
+    if hops >= 3:
+        return (
+            9.0,
+            f"[E05·LAYERING] Funds passed through {hops} intermediary hops within 60 min "
+            f"— money laundering layering (PMLA applicable)",
+        )
+    if hops == 2:
+        return (
+            7.0,
+            f"[E05·LAYERING] Funds passed through {hops} intermediary hops within 60 min "
+            f"— money laundering layering (PMLA applicable)",
+        )
+    if hops == 1:
+        return (
+            5.0,
+            f"[E05·LAYERING] Funds passed through {hops} intermediary hop within 60 min "
+            f"— money laundering layering (PMLA applicable)",
+        )
     return (0.0, "")
 
 
