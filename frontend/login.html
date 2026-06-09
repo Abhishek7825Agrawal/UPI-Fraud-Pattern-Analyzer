@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <script>
+        (function() {
+            const savedTheme = localStorage.getItem('theme') || 'dark';
+            if (savedTheme === 'light') {
+                document.documentElement.classList.add('light-theme');
+            }
+        })();
+    </script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>A.E.G.I.S | Cyber Crime Division - Secure Access</title>
+    <meta name="description" content="Authorized personnel only. Cyber Crime Investigation Portal.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        body {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+            background: var(--bg-deep);
+        }
+        
+        .auth-wrapper {
+            position: relative;
+            z-index: 10;
+            display: flex;
+            gap: 0;
+            max-width: 900px;
+            width: 100%;
+            animation: slideUp 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        
+        .auth-info-panel {
+            flex: 1;
+            background: linear-gradient(135deg, rgba(15,20,25,0.95), rgba(10,14,20,0.98));
+            border: 1px solid var(--border-medium);
+            border-right: none;
+            border-radius: var(--radius-xl) 0 0 var(--radius-xl);
+            padding: 48px 40px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            backdrop-filter: blur(20px);
+        }
+        
+        .auth-info-panel .agency-logo {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 40px;
+        }
+        
+        .agency-logo .shield-icon {
+            width: 56px;
+            height: 56px;
+            background: linear-gradient(135deg, #1a1a2e, #16213e);
+            border: 2px solid rgba(59, 130, 246, 0.5);
+            border-radius: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.6rem;
+            color: var(--primary-color);
+            box-shadow: 0 0 30px var(--primary-glow);
+        }
+        
+        .agency-logo .agency-name {
+            font-size: 0.9rem;
+            font-weight: 800;
+            letter-spacing: 1.5px;
+            color: var(--text-primary);
+            line-height: 1.3;
+        }
+        
+        .agency-logo .agency-name small {
+            display: block;
+            font-size: 0.65rem;
+            font-weight: 500;
+            color: var(--text-tertiary);
+            letter-spacing: 2px;
+        }
+        
+        .auth-info-panel h2 {
+            font-size: 1.6rem;
+            font-weight: 800;
+            color: var(--text-primary);
+            margin: 0 0 12px 0;
+            letter-spacing: -0.02em;
+        }
+        
+        .auth-info-panel .info-text {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            line-height: 1.7;
+            margin-bottom: 32px;
+        }
+        
+        .info-features {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+        
+        .info-feature-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 14px;
+        }
+        
+        .info-feature-item .feat-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            font-size: 0.9rem;
+        }
+        
+        .feat-icon.blue {
+            background: rgba(59, 130, 246, 0.15);
+            color: var(--primary-color);
+        }
+        
+        .feat-icon.green {
+            background: rgba(16, 185, 129, 0.15);
+            color: var(--success-color);
+        }
+        
+        .feat-icon.purple {
+            background: rgba(139, 92, 246, 0.15);
+            color: var(--secondary-color);
+        }
+        
+        .info-feature-item .feat-text {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            line-height: 1.5;
+        }
+        
+        .info-feature-item .feat-text strong {
+            color: var(--text-primary);
+            display: block;
+            font-size: 0.85rem;
+            margin-bottom: 2px;
+        }
+        
+        .auth-container {
+            flex: 0 0 420px;
+            border-radius: 0 var(--radius-xl) var(--radius-xl) 0;
+        }
+        
+        .auth-container .auth-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(239, 68, 68, 0.1);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            padding: 6px 16px;
+            border-radius: 20px;
+            margin-bottom: 24px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            color: var(--danger-color);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+        
+        .auth-container .auth-badge .dot {
+            width: 6px;
+            height: 6px;
+            background: var(--danger-color);
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+        
+        .auth-header {
+            text-align: left;
+            margin-bottom: 32px;
+        }
+        
+        .auth-header h1 {
+            font-size: 1.6rem;
+            font-weight: 800;
+            color: var(--text-primary);
+            margin: 0 0 8px 0;
+            letter-spacing: -0.02em;
+        }
+        
+        .auth-header p {
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+            margin: 0;
+        }
+        
+        .auth-header .divider {
+            width: 40px;
+            height: 3px;
+            background: var(--primary-color);
+            margin-top: 16px;
+            border-radius: 2px;
+        }
+        
+        .form-group label {
+            font-size: 0.7rem;
+            font-weight: 700;
+            letter-spacing: 1.5px;
+        }
+        
+        .input-wrapper {
+            position: relative;
+        }
+        
+        .input-wrapper .input-icon {
+            position: absolute;
+            left: 16px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-tertiary);
+            font-size: 0.85rem;
+            z-index: 2;
+            transition: color 0.3s;
+        }
+        
+        .form-group input {
+            padding: 14px 16px 14px 44px;
+            font-size: 0.9rem;
+        }
+        
+        .form-group input:focus ~ .input-icon {
+            color: var(--primary-color);
+        }
+        
+        .form-options {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            font-size: 0.8rem;
+        }
+        
+        .remember-me {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-secondary);
+            cursor: pointer;
+        }
+        
+        .remember-me input[type="checkbox"] {
+            accent-color: var(--primary-color);
+            width: 16px;
+            height: 16px;
+        }
+        
+        .forgot-link {
+            color: var(--primary-color);
+            text-decoration: none;
+            font-weight: 500;
+            font-size: 0.8rem;
+        }
+        
+        .forgot-link:hover {
+            text-decoration: underline;
+        }
+        
+        .auth-footer {
+            text-align: center;
+            margin-top: 24px;
+        }
+        
+        .auth-footer .separator {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            margin: 20px 0;
+            color: var(--text-tertiary);
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .auth-footer .separator::before,
+        .auth-footer .separator::after {
+            content: '';
+            flex: 1;
+            height: 1px;
+            background: var(--border-medium);
+        }
+        
+        .security-footer {
+            text-align: center;
+            margin-top: 16px;
+            font-size: 0.7rem;
+            color: var(--text-tertiary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        
+        .security-footer i {
+            color: var(--success-color);
+            font-size: 0.65rem;
+        }
+        
+        @media (max-width: 900px) {
+            .auth-wrapper {
+                flex-direction: column;
+                max-width: 440px;
+                padding: 20px;
+            }
+            .auth-info-panel {
+                border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+                border-right: 1px solid var(--border-medium);
+                border-bottom: none;
+                padding: 32px 28px;
+            }
+            .auth-container {
+                border-radius: 0 0 var(--radius-xl) var(--radius-xl);
+                flex: 0 0 auto;
+            }
+        }
+        
+        @media (max-width: 480px) {
+            .auth-wrapper {
+                padding: 12px;
+            }
+            .auth-info-panel {
+                display: none;
+            }
+            .auth-container {
+                border-radius: var(--radius-xl);
+            }
+        }
+    </style>
+</head>
+<body>
+    <button id="themeToggleBtn" class="theme-toggle-btn" style="position: fixed; top: 20px; right: 20px; z-index: 999;" title="Toggle Theme" aria-label="Toggle Theme"></button>
+    <div class="background-effects">
+        <div class="glow-orb orb-1"></div>
+        <div class="glow-orb orb-2"></div>
+        <div class="glow-orb orb-3"></div>
+    </div>
+    
+    <canvas id="bgCanvas"></canvas>
+
+    <div class="auth-wrapper">
+        <!-- Info Panel -->
+        <div class="auth-info-panel">
+            <div class="agency-logo">
+                <div class="shield-icon">🛡️</div>
+                <div class="agency-name">
+                    A.E.G.I.S
+                    <small>Cyber Crime Division</small>
+                </div>
+            </div>
+            
+            <h2>UPI Fraud Pattern Analyzer</h2>
+            <p class="info-text">
+                Advanced forensic investigation platform for detecting and analyzing UPI payment fraud patterns. 
+                Authorized access only — all activities are monitored and logged.
+            </p>
+            
+            <div class="info-features">
+                <div class="info-feature-item">
+                    <div class="feat-icon blue"><i class="fas fa-brain"></i></div>
+                    <div class="feat-text">
+                        <strong>ML-Powered Detection</strong>
+                        Isolation Forest & 9-rule forensic engine
+                    </div>
+                </div>
+                <div class="info-feature-item">
+                    <div class="feat-icon green"><i class="fas fa-project-diagram"></i></div>
+                    <div class="feat-text">
+                        <strong>Link Analysis</strong>
+                        Mule account network visualization
+                    </div>
+                </div>
+                <div class="info-feature-item">
+                    <div class="feat-icon purple"><i class="fas fa-file-alt"></i></div>
+                    <div class="feat-text">
+                        <strong>Auto FIR Generation</strong>
+                        Court-ready investigation reports
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Login Form -->
+        <div class="auth-container">
+            <div class="auth-badge">
+                <span class="dot"></span> Restricted Access
+            </div>
+            
+            <div class="auth-header">
+                <h1>Officer Sign In</h1>
+                <p>Enter your credentials to access the investigation dashboard</p>
+                <div class="divider"></div>
+            </div>
+            
+            <div id="error-msg" class="error-message">
+                <i class="fas fa-exclamation-triangle"></i> Invalid credentials — access denied
+            </div>
+
+            <form id="login-form">
+                <div class="form-group">
+                    <label>Officer ID / Username</label>
+                    <div class="input-wrapper">
+                        <i class="fas fa-user-shield input-icon"></i>
+                        <input type="text" id="username" placeholder="Enter your officer ID" required autocomplete="username">
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label>Security Passphrase</label>
+                    <div class="input-wrapper">
+                        <i class="fas fa-lock input-icon"></i>
+                        <input type="password" id="password" placeholder="••••••••••" required autocomplete="current-password">
+                    </div>
+                </div>
+                
+                <div class="form-options">
+                    <label class="remember-me">
+                        <input type="checkbox"> Remember session
+                    </label>
+                    <a href="#" class="forgot-link">Request Access</a>
+                </div>
+                
+                <button type="submit" class="btn btn-primary" id="login-btn">
+                    <i class="fas fa-fingerprint"></i> Authenticate & Enter
+                </button>
+            </form>
+
+            <div class="auth-footer">
+                <div class="separator">Secure Connection</div>
+                <p>New investigator? <a href="register.html">Register for Access</a></p>
+            </div>
+            
+            <div class="security-footer">
+                <i class="fas fa-shield-alt"></i> 
+                256-bit encrypted • Session monitored
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Background canvas animation
+        (function initBg() {
+            const c = document.getElementById('bgCanvas');
+            const ctx = c.getContext('2d');
+            function resize() { c.width = innerWidth; c.height = innerHeight; }
+            resize(); window.addEventListener('resize', resize);
+            const dots = Array.from({length: 50}, () => ({
+                x: Math.random()*innerWidth, y: Math.random()*innerHeight,
+                vx: (Math.random()-.5)*.4, vy: (Math.random()-.5)*.4, r: Math.random()*1.5+.5
+            }));
+            function draw() {
+                ctx.clearRect(0,0,c.width,c.height);
+                dots.forEach(d => {
+                    d.x += d.vx; d.y += d.vy;
+                    if(d.x<0||d.x>c.width) d.vx*=-1;
+                    if(d.y<0||d.y>c.height) d.vy*=-1;
+                    ctx.beginPath(); ctx.arc(d.x,d.y,d.r,0,Math.PI*2);
+                    const grd = ctx.createRadialGradient(d.x,d.y,0,d.x,d.y,d.r*2);
+                    grd.addColorStop(0,'rgba(59,130,246,0.4)');
+                    grd.addColorStop(1,'rgba(59,130,246,0)');
+                    ctx.fillStyle = grd;
+                    ctx.fill();
+                });
+                // Draw subtle grid
+                ctx.strokeStyle = 'rgba(59,130,246,0.03)';
+                ctx.lineWidth = 1;
+                const gridSize = 60;
+                for(let x = gridSize; x < c.width; x += gridSize) {
+                    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, c.height); ctx.stroke();
+                }
+                for(let y = gridSize; y < c.height; y += gridSize) {
+                    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(c.width, y); ctx.stroke();
+                }
+                requestAnimationFrame(draw);
+            }
+            draw();
+        })();
+    </script>
+    
+    <script src="js/auth.js"></script>
+    <script>
+        document.getElementById('login-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('login-btn');
+            const originalHTML = btn.innerHTML;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Verifying Credentials...';
+            btn.disabled = true;
+            
+            const success = await Auth.login(
+                document.getElementById('username').value,
+                document.getElementById('password').value
+            );
+            
+            if (success) {
+                btn.innerHTML = '<i class="fas fa-check-circle"></i> Access Granted';
+                btn.style.background = 'linear-gradient(135deg, #10b981, #059669)';
+                setTimeout(() => {
+                    window.location.href = 'index.html';
+                }, 800);
+            } else {
+                const errorMsg = document.getElementById('error-msg');
+                errorMsg.style.display = 'block';
+                errorMsg.style.animation = 'none';
+                errorMsg.offsetHeight;
+                errorMsg.style.animation = 'shake 0.5s ease';
+                btn.innerHTML = originalHTML;
+                btn.disabled = false;
+                
+                // Shake animation
+                const style = document.createElement('style');
+                style.textContent = '@keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-8px)} 50%{transform:translateX(8px)} 75%{transform:translateX(-4px)} }';
+                document.head.appendChild(style);
+            }
+        });
+        
+        // Auto redirect if already logged in
+        if (typeof Auth !== 'undefined' && Auth.isAuthenticated()) {
+            window.location.href = 'index.html';
+        }
+        
+        // Standalone Auth Page Theme Toggler
+        (function() {
+            const btn = document.getElementById('themeToggleBtn');
+            if (!btn) return;
+            
+            const updateIcon = (isLight) => {
+                btn.innerHTML = isLight 
+                    ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>`
+                    : `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.07" x2="5.64" y2="17.66"></line><line x1="16.24" y1="5.76" x2="17.66" y2="4.22"></line></svg>`;
+            };
+            
+            const isLight = document.documentElement.classList.contains('light-theme');
+            updateIcon(isLight);
+            
+            btn.addEventListener('click', () => {
+                const wasLight = document.documentElement.classList.contains('light-theme');
+                const makeLight = !wasLight;
+                if (makeLight) {
+                    document.documentElement.classList.add('light-theme');
+                    localStorage.setItem('theme', 'light');
+                } else {
+                    document.documentElement.classList.remove('light-theme');
+                    localStorage.setItem('theme', 'dark');
+                }
+                updateIcon(makeLight);
+            });
+        })();
+    </script>
+</body>
+</html>

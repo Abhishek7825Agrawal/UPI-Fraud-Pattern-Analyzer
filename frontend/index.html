@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>
+    (function() {
+        const savedTheme = localStorage.getItem('theme') || 'dark';
+        if (savedTheme === 'light') {
+            document.documentElement.classList.add('light-theme');
+        }
+    })();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UPI Fraud Pattern Analyzer</title>
+<meta name="description" content="Advanced forensic UPI transaction anomaly detection for cyber crime investigation.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/force-graph@1.43.5/dist/force-graph.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link rel="stylesheet" href="css/style.css">
+<script src="js/auth.js"></script>
+<script>
+    if (!Auth.isAuthenticated()) {
+        window.location.href = 'login.html';
+    }
+</script>
+<script>
+    // ── Mobile Sidebar Toggle (inline for instant availability) ──
+    function toggleSidebar() {
+      var sidebar = document.getElementById('sidebar');
+      var overlay = document.getElementById('sidebarOverlay');
+      if (sidebar) sidebar.classList.toggle('open');
+      if (overlay) overlay.classList.toggle('active');
+      document.body.classList.toggle('sidebar-open');
+    }
+</script>
+</head>
+<body>
+<canvas id="bgCanvas"></canvas>
+
+<!-- ─── SIDEBAR ──────────────────────────────────────────────────────────── -->
+<aside class="sidebar" id="sidebar">
+  <div class="brand">
+    <div class="brand-icon">⚡</div>
+    <div>
+      <div class="brand-name">UPI FRAUD ANALYZER</div>
+      <div class="brand-sub">Financial Forensics v2.0</div>
+    </div>
+  </div>
+
+  <div class="nav-label">NAVIGATION</div>
+  <nav>
+    <a class="nav-item active" data-page="dashboard">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+      Dashboard
+    </a>
+    <a class="nav-item" data-page="alerts">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      Fraud Alerts
+      <span class="nav-pill" id="alertPill">0</span>
+    </a>
+    <a class="nav-item" data-page="graph">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="2"/><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
+      Link Analysis
+    </a>
+    <a class="nav-item" data-page="heatmap">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg>
+      Fraud Heatmap
+    </a>
+    <a class="nav-item" data-page="mules">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      Mule Accounts
+    </a>
+    <a class="nav-item" data-page="cases">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+      Case Files
+      <span class="nav-pill case-pill" id="casePill">0</span>
+    </a>
+    <a class="nav-item" data-page="suspects">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/><line x1="18" y1="8" x2="22" y2="8"/><line x1="20" y1="6" x2="20" y2="10"/></svg>
+      Suspect Profiles
+      <span class="nav-pill" id="suspectPill" style="background:var(--purple)"></span>
+    </a>
+    <a class="nav-item" data-page="geomap">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+      Geo Crime Map
+    </a>
+    <a class="nav-item" data-page="fir">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+      FIR Generator
+    </a>
+    <a class="nav-item" data-page="batch">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/><rect x="3" y="15" width="18" height="4" rx="1" style="opacity:0.3"/></svg>
+      Batch Upload
+    </a>
+    <a class="nav-item admin-only" href="admin.html" style="display:none;" id="adminNavBtn">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      Admin Panel
+    </a>
+  </nav>
+
+  <div class="nav-label" style="margin-top:auto;">CONTROLS</div>
+  <div class="sidebar-controls">
+    <div class="ctrl-row">
+      <label>Records</label>
+      <input type="number" id="simCount" value="5000" min="100" max="50000" class="ctrl-input">
+    </div>
+    <button id="btnSimulate" class="btn btn-ghost">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+      Simulate Traffic
+    </button>
+    <button id="btnAnalyze" class="btn btn-primary">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+      Run Analysis
+    </button>
+    <label class="upload-btn" for="csvUpload">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      Upload CSV / PDF / Excel
+    </label>
+    <input type="file" id="csvUpload" accept=".csv,.pdf,.xlsx,.xls" style="display:none">
+
+  </div>
+
+  <div class="sys-status" id="sysStatus">
+    <div class="status-dot idle" id="statusDot"></div>
+    <span id="statusText">System Idle</span>
+  </div>
+</aside>
+
+<!-- ─── MOBILE SIDEBAR OVERLAY ─────────────────────────────────────────── -->
+<div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
+
+<!-- ─── MAIN ──────────────────────────────────────────────────────────────── -->
+<main class="main">
+  <!-- Mobile hamburger button -->
+  <button class="hamburger-btn" id="hamburgerBtn" onclick="toggleSidebar()" aria-label="Toggle menu">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+      <line x1="3" y1="6" x2="21" y2="6"/>
+      <line x1="3" y1="12" x2="21" y2="12"/>
+      <line x1="3" y1="18" x2="21" y2="18"/>
+    </svg>
+  </button>
+
+  <header class="topbar">
+    <div>
+      <h1 class="page-title" id="pageTitle">Operations Dashboard</h1>
+      <p class="page-sub" id="pageSub">Real-time anomaly detection & forensic analysis</p>
+    </div>
+    <div class="topbar-right">
+      <button id="themeToggleBtn" class="theme-toggle-btn" title="Toggle Theme" aria-label="Toggle Theme"></button>
+      <div class="live-badge"><span class="pulse"></span>LIVE</div>
+      <div class="clock" id="clock">--:--:--</div>
+      <div class="user-profile">
+        <span class="inv-badge" id="userNameBadge">◉ Loading...</span>
+        <button class="btn btn-ghost btn-sm" onclick="Auth.logout()" style="padding: 4px 8px; font-size: 0.8rem; margin-left: 10px;">
+          Logout
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ═══════════ DASHBOARD ═══════════ -->
+  <div class="page active" id="page-dashboard">
+    <div class="kpi-row">
+      <div class="kpi-card" id="kc-total">
+        <div class="kpi-shine"></div>
+        <div class="kpi-top">
+          <span class="kpi-label">Total Analyzed</span>
+          <div class="kpi-icon-wrap blue"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></div>
+        </div>
+        <div class="kpi-val" id="kpiTotal">—</div>
+        <div class="kpi-sub">transactions in dataset</div>
+      </div>
+      <div class="kpi-card" id="kc-flagged">
+        <div class="kpi-shine"></div>
+        <div class="kpi-top">
+          <span class="kpi-label">Flagged</span>
+          <div class="kpi-icon-wrap yellow"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg></div>
+        </div>
+        <div class="kpi-val yellow" id="kpiFlagged">—</div>
+        <div class="kpi-sub">suspicious patterns</div>
+      </div>
+      <div class="kpi-card" id="kc-high">
+        <div class="kpi-shine"></div>
+        <div class="kpi-top">
+          <span class="kpi-label">High Risk</span>
+          <div class="kpi-icon-wrap orange"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></div>
+        </div>
+        <div class="kpi-val orange" id="kpiHigh">—</div>
+        <div class="kpi-sub">needs investigation</div>
+      </div>
+      <div class="kpi-card" id="kc-critical">
+        <div class="kpi-shine"></div>
+        <div class="kpi-top">
+          <span class="kpi-label">Critical</span>
+          <div class="kpi-icon-wrap red"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></div>
+        </div>
+        <div class="kpi-val red" id="kpiCritical">—</div>
+        <div class="kpi-sub">immediate action required</div>
+      </div>
+    </div>
+
+    <div class="dash-grid">
+      <div class="glass-card" id="card-dist">
+        <div class="card-hd"><h2>Risk Distribution</h2><span class="tag blue">ML Output</span></div>
+        <div class="chart-wrap"><canvas id="riskChart"></canvas></div>
+      </div>
+      <div class="glass-card" id="card-top">
+        <div class="card-hd"><h2>Top Critical Alerts</h2><span class="tag red">⚡ PRIORITY</span></div>
+        <div id="topAlerts" class="top-alerts"><div class="empty-msg">Run analysis to detect threats</div></div>
+      </div>
+      <div class="glass-card" id="card-minigraph">
+        <div class="card-hd"><h2>Fraud Network</h2><a class="tag-link" onclick="switchPage('graph')">Full View →</a></div>
+        <div id="miniGraph" class="mini-graph-area"><div class="empty-msg">Awaiting analysis…</div></div>
+      </div>
+      <div class="glass-card" id="card-timeline">
+        <div class="card-hd"><h2>Detection Timeline</h2><span class="tag green">Rules</span></div>
+        <div id="timeline" class="timeline-list"><div class="empty-msg">No events yet</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════ FRAUD ALERTS ═══════════ -->
+  <div class="page" id="page-alerts">
+    <div class="toolbar">
+      <div class="filter-tabs">
+        <button class="ftab active" data-level="ALL">All</button>
+        <button class="ftab crit" data-level="CRITICAL">Critical</button>
+        <button class="ftab high" data-level="HIGH">High</button>
+        <button class="ftab med" data-level="MEDIUM">Medium</button>
+      </div>
+      <div class="search-wrap">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="text" id="alertSearch" placeholder="Search by ID, sender, receiver…" class="search-inp" oninput="searchAlerts()">
+      </div>
+      <button class="btn btn-ghost" onclick="generateReport()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        Export Report
+      </button>
+    </div>
+    <div class="glass-card table-card">
+      <div class="card-hd">
+        <h2>Fraud Alerts Register</h2>
+        <span class="tag blue" id="alertCount">0 alerts</span>
+      </div>
+      <div class="tbl-scroll">
+        <table class="dtable" id="alertsTable">
+          <thead>
+            <tr>
+              <th>TXN ID</th><th>Time</th><th>Sender</th><th>Receiver</th>
+              <th>Amount</th><th>Score</th><th>Level</th><th>Flags</th><th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="alertsBody">
+            <tr><td colspan="9" class="tbl-empty">Run analysis to detect fraud patterns</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════ LINK ANALYSIS ═══════════ -->
+  <div class="page" id="page-graph">
+    <div class="graph-layout">
+      <div class="glass-card graph-main">
+        <div class="card-hd">
+          <h2>Transaction Network Graph</h2>
+          <div class="graph-legend">
+            <span class="leg"><span class="leg-dot red"></span>Mule</span>
+            <span class="leg"><span class="leg-dot blue"></span>Sender</span>
+            <span class="leg"><span class="leg-dot grey"></span>Normal</span>
+          </div>
+        </div>
+        <div class="graph-filter-bar"><label>From:</label><input type="date" id="graphFrom" class="date-inp"><label>To:</label><input type="date" id="graphTo" class="date-inp"><button class="btn btn-ghost" onclick="loadGraph()" style="width:auto;padding:6px 16px;">Apply Filter</button><button class="btn btn-ghost" onclick="document.getElementById('graphFrom').value='';document.getElementById('graphTo').value='';loadGraph()" style="width:auto;padding:6px 12px;">Clear</button><span style="margin-left:auto;font-size:11px;"><span class="ws-dot" id="wsDot"></span><span id="wsStatus">Connecting...</span></span></div><div id="graphContainer" class="graph-canvas">
+          <div class="empty-msg">Run analysis to generate graph</div>
+        </div>
+      </div>
+      <div class="graph-side">
+        <div class="glass-card node-card">
+          <h2 class="card-title-sm">Node Inspector</h2>
+          <div id="nodeInfo" class="node-body"><div class="empty-msg">Click a node to inspect</div></div>
+        </div>
+        <div class="glass-card stat-card">
+          <h2 class="card-title-sm">Graph Statistics</h2>
+          <div class="stat-rows">
+            <div class="stat-row"><span>Total Nodes</span><b id="gNodes">—</b></div>
+            <div class="stat-row"><span>Total Edges</span><b id="gEdges">—</b></div>
+            <div class="stat-row"><span class="red-txt">Mule Nodes</span><b class="red-txt" id="gMules">—</b></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════ HEATMAP ═══════════ -->
+  <div class="page" id="page-heatmap">
+    <div class="heatmap-layout">
+      <div class="glass-card heatmap-card">
+        <div class="card-hd">
+          <h2>Fraud Activity Heatmap</h2>
+          <span class="tag yellow">Time-of-Day × Day-of-Week</span>
+        </div>
+        <p class="heatmap-desc">Each cell shows fraud count at that hour × weekday. Red = high fraud density — matches NPCI analysis methodology.</p>
+        <div id="heatmapWrap" class="heatmap-wrap"><div class="empty-msg">Run analysis to generate heatmap</div></div>
+        
+        <!-- Legend -->
+        <div class="heatmap-legend">
+          <span>Low Density</span>
+          <div class="legend-gradient"></div>
+          <span>High Density</span>
+        </div>
+      </div>
+      
+      <div class="glass-card heatmap-side-card">
+        <div class="card-hd">
+          <h2>Slot Details</h2>
+          <span class="tag green" id="slotBadge">Clean</span>
+        </div>
+        <div id="slotInspectorContent" style="flex: 1; display: flex; flex-direction: column; overflow: hidden;">
+          <div class="empty-msg" style="padding: 60px 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%;">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-bottom: 12px; opacity: 0.5;"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            <p>Hover or click any cell to inspect dates, UPI IDs, and fraud particulars in real time.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════ MULE ACCOUNTS ═══════════ -->
+  <div class="page" id="page-mules">
+    <div class="glass-card table-card">
+      <div class="card-hd">
+        <h2>Suspected Mule Account Registry</h2>
+        <span class="tag red">◉ HIGH PRIORITY</span>
+      </div>
+      <div class="tbl-scroll">
+        <table class="dtable">
+          <thead>
+            <tr><th>#</th><th>Receiver UPI ID</th><th>Unique Senders</th><th>Total Received</th><th>Transactions</th><th>Threat Score</th></tr>
+          </thead>
+          <tbody id="mulesBody"><tr><td colspan="6" class="tbl-empty">Run analysis to detect mule accounts</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════ CASE FILES ═══════════ -->
+  <div class="page" id="page-cases">
+    <div class="cases-layout">
+      <div class="glass-card new-case-card">
+        <div class="card-hd"><h2>Open New Case</h2></div>
+        <div class="form-body">
+          <div class="form-group">
+            <label>Case Title</label>
+            <input type="text" id="caseTitle" placeholder="e.g. UPI Mule Ring — Delhi Cluster" class="form-inp">
+          </div>
+          <div class="form-group">
+            <label>Description</label>
+            <textarea id="caseDesc" placeholder="Describe the suspected fraud pattern…" class="form-inp form-ta" rows="3"></textarea>
+          </div>
+          <div class="form-group">
+            <label>Severity</label>
+            <select id="caseSeverity" class="form-inp">
+              <option value="CRITICAL">CRITICAL</option>
+              <option value="HIGH" selected>HIGH</option>
+              <option value="MEDIUM">MEDIUM</option>
+            </select>
+          </div>
+          <button class="btn btn-primary" onclick="submitCase()" style="width:100%">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+            Create Case File
+          </button>
+        </div>
+      </div>
+      <div class="glass-card cases-list-card">
+        <div class="card-hd"><h2>Active Case Files</h2><span class="tag blue" id="caseCount">0 cases</span></div>
+        <div id="casesList" class="cases-list"><div class="empty-msg">No cases filed yet</div></div>
+      </div>
+    </div>
+</div>
+
+
+  <!-- SUSPECT PROFILES -->
+  <div class="page" id="page-suspects">
+    <div class="toolbar">
+      <span class="tag red" style="padding:8px 14px;font-size:12px;">Top Suspects by Risk Score</span>
+      <span class="tag blue" id="suspectCount" style="padding:8px 14px">0 suspects</span>
+    </div>
+    <div id="suspectGrid" class="suspect-grid"><div class="empty-msg">Run analysis to generate suspect profiles</div></div>
+  </div>
+
+  <!-- GEO CRIME MAP -->
+  <div class="page" id="page-geomap">
+    <div class="glass-card" style="flex:1;min-height:0;">
+      <div class="card-hd">
+        <h2>India Fraud Crime Map</h2>
+        <span class="tag red">Live Hotspots</span>
+      </div>
+      <p class="heatmap-desc">Circle size = fraud count. Click city for details.</p>
+      <div id="geoMap" style="flex:1;border-radius:8px;min-height:420px;"></div>
+    </div>
+  </div>
+
+  <!-- FIR GENERATOR -->
+  <div class="page" id="page-fir">
+    <div class="toolbar" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
+      <div>
+        <h2 style="font-size:16px;font-weight:700;">FIR / Forensic Report Generator</h2>
+        <p class="heatmap-desc">Court-ready FIR with IPC sections, suspect list and evidence summary</p>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-ghost" onclick="loadFIR()" style="width:auto;padding:10px 18px;">Refresh</button>
+        <button class="btn btn-primary" onclick="downloadFIR()" style="width:auto;padding:10px 18px;">Download FIR PDF</button>
+      </div>
+    </div>
+    <div id="firContent"><div class="empty-msg">Run analysis then click Refresh to generate FIR</div></div>
+  </div>
+
+  <!-- BATCH UPLOAD -->
+  <div class="page" id="page-batch">
+    <div class="cases-layout">
+      <div class="glass-card">
+        <div class="card-hd"><h2>Batch Upload</h2><span class="tag blue">Up to 10 files</span></div>
+        <div class="form-body">
+          <p class="heatmap-desc">Upload multiple bank/UPI statements (PDF or CSV). All files merged into one dataset.</p>
+          <div id="batchDropZone" class="batch-drop-zone" ondragover="event.preventDefault()" ondrop="handleBatchDrop(event)">
+            <div style="font-size:32px;margin-bottom:8px;">&#128193;</div>
+            <div style="font-weight:600;margin-bottom:4px;">Drag and Drop files here</div>
+            <div class="heatmap-desc">or</div>
+            <label for="batchFileInput" class="btn btn-ghost" style="width:auto;padding:8px 20px;margin-top:8px;cursor:pointer;">Browse Files</label>
+            <input type="file" id="batchFileInput" multiple accept=".csv,.pdf,.xlsx,.xls" style="display:none" onchange="handleBatchSelect(this.files)">
+          </div>
+          <div id="batchFileList" style="display:flex;flex-direction:column;gap:6px;max-height:200px;overflow-y:auto;"></div>
+          <button class="btn btn-primary" onclick="submitBatch()" id="btnBatch" disabled>Upload and Merge All</button>
+        </div>
+      </div>
+      <div class="glass-card">
+        <div class="card-hd"><h2>Upload Results</h2></div>
+        <div id="batchResults"><div class="empty-msg">No upload yet</div></div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<!-- ─── REALTIME ALERT TICKER ─────────────────────────────────────────────── -->
+<div id="alertTicker" class="alert-ticker hidden">
+  <span class="ticker-icon">🚨</span>
+  <span id="tickerMsg">New critical alert detected</span>
+  <button onclick="document.getElementById('alertTicker').classList.add('hidden')" style="background:none;border:none;color:inherit;cursor:pointer;margin-left:8px;">✕</button>
+</div>
+
+<!-- ─── TOAST ─────────────────────────────────────────────────────────────── -->
+<div id="toast" class="toast"></div>
+
+<!-- ─── LOADING ───────────────────────────────────────────────────────────── -->
+<div id="overlay" class="overlay hidden">
+  <div class="overlay-box">
+    <div class="spinner"></div>
+    <div class="overlay-title" id="overlayTitle">Processing…</div>
+    <div class="overlay-steps" id="overlaySteps">
+      <div class="ostep" id="os1">⧖ Feature Engineering</div>
+      <div class="ostep" id="os2">⧖ 9-Rule Forensic Engine</div>
+      <div class="ostep" id="os3">⧖ ML Anomaly Detection</div>
+      <div class="ostep" id="os4">⧖ Graph Link Analysis</div>
+      <div class="ostep" id="os5">⧖ Risk Score Fusion</div>
+    </div>
+  </div>
+</div>
+
+<!-- ─── PDF PASSWORD MODAL ───────────────────────────────────────────────── -->
+<div id="pdfPasswordOverlay" class="pdf-pw-overlay hidden" onclick="if(event.target===this)closePdfPasswordModal()">
+  <div class="pdf-pw-modal" id="pdfPasswordModal">
+    <div class="pdf-pw-icon">🔒</div>
+    <h2 class="pdf-pw-title">Encrypted PDF</h2>
+    <p class="pdf-pw-sub" id="pdfPwSubText">This PDF is password-protected. Enter the password to unlock and analyze it.</p>
+    <div class="pdf-pw-filename" id="pdfPwFilename"></div>
+    <div class="pdf-pw-field">
+      <input type="password" id="pdfPasswordInput" class="pdf-pw-input"
+             placeholder="Enter PDF password…"
+             onkeydown="if(event.key==='Enter')submitPdfPassword()">
+      <button class="pdf-pw-eye" id="pdfPwEye" onclick="togglePdfPwVisibility()" title="Show/hide password">
+        <svg id="pdfEyeIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
+        </svg>
+      </button>
+    </div>
+    <p class="pdf-pw-error hidden" id="pdfPwError">❌ Incorrect password. Please try again.</p>
+    <div class="pdf-pw-actions">
+      <button class="btn btn-ghost" onclick="closePdfPasswordModal()">Cancel</button>
+      <button class="btn btn-primary" id="pdfPwUnlockBtn" onclick="submitPdfPassword()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>
+        Unlock &amp; Analyze
+      </button>
+    </div>
+  </div>
+</div>
+<!-- ─── TRANSACTION INSPECTOR MODAL ───────────────────────────────────────── -->
+<div id="txnInspectorOverlay" class="inspector-overlay hidden" onclick="if(event.target===this)closeInspectorModal()">
+  <div class="inspector-modal">
+    <div class="inspector-header">
+      <div>
+        <h2 class="inspector-title" id="inspectorTitle">Statement Transaction Inspector</h2>
+        <p class="inspector-sub" id="inspectorSubText">Viewing all parsed bank statement transactions</p>
+      </div>
+      <button class="inspector-close" onclick="closeInspectorModal()">&times;</button>
+    </div>
+    
+    <div class="inspector-toolbar">
+      <div class="inspector-search-wrap">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="text" id="inspectorSearch" placeholder="Search by UPI ID, narration, reference..." oninput="filterInspectorData()">
+      </div>
+      <div class="inspector-filters" id="inspectorRiskFilters">
+        <button class="inf-btn active" data-filter="ALL">All</button>
+        <button class="inf-btn low" data-filter="LOW">Low</button>
+        <button class="inf-btn med" data-filter="MEDIUM">Medium</button>
+        <button class="inf-btn high" data-filter="HIGH">High</button>
+        <button class="inf-btn crit" data-filter="CRITICAL">Critical</button>
+      </div>
+      <div class="inspector-stats" id="inspectorStatsText">0 transactions</div>
+    </div>
+    
+    <div class="inspector-table-wrap">
+      <table class="dtable" id="inspectorTable">
+        <thead>
+          <tr>
+            <th>Timestamp</th>
+            <th>Transaction ID</th>
+            <th>Type</th>
+            <th>Sender ID</th>
+            <th>Receiver ID</th>
+            <th>Amount</th>
+            <th>Risk Level</th>
+            <th>Narration</th>
+          </tr>
+        </thead>
+        <tbody id="inspectorBody">
+          <tr><td colspan="8" class="tbl-empty">No transactions found</td></tr>
+        </tbody>
+      </table>
+    </div>
+    
+    <div class="inspector-footer">
+      <div class="inspector-pagination">
+        <button class="btn btn-ghost btn-sm" id="btnInspPrev" onclick="changeInspPage(-1)">&larr; Previous</button>
+        <span class="pagination-info" id="inspPaginationInfo">Page 1 of 1</span>
+        <button class="btn btn-ghost btn-sm" id="btnInspNext" onclick="changeInspPage(1)">Next &rarr;</button>
+      </div>
+      <div class="inspector-actions">
+        <button class="btn btn-ghost btn-sm" onclick="exportInspectorCSV()">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          Export CSV
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="printReport" class="print-only"></div>
+
+<script src="js/app.js"></script>
+<script>
+    // Set username
+    document.getElementById('userNameBadge').innerText = `◉ ${Auth.getUsername()}`;
+    
+    // Show admin button if admin
+    if (Auth.isAdmin()) {
+        document.getElementById('adminNavBtn').style.display = 'flex';
+    }
+</script>
+</body>
+</html>
