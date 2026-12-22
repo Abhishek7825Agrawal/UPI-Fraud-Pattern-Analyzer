@@ -35,8 +35,16 @@ A production-ready cyber forensic tool designed to analyze financial transaction
 
 ### 2. Open the Investigation Dashboard
 
-1. Locate the `frontend/index.html` file in your project folder.
-2. Double-click to open it in your web browser (Chrome/Edge/Brave).
+1. Locate the `frontend/index.html` file in your project folder (or go to `http://127.0.0.1:8000/login.html`).
+2. Login using the default credentials:
+
+| Role | Username | Password |
+|------|----------|----------|
+| **Admin** | `admin` | `admin123` |
+| **Officer** | `officer` | `officer123` |
+
+*(You can also register a new account on the register page).*
+
 3. **Usage:**
    - Click **"Simulate Traffic"** in the sidebar. Wait for the success message (this generates the synthetic data).
    - Click **"Run Analysis"**. The backend will process the rules, ML, and Graph models. The dashboard will populate with KPIs, a list of critical alerts, and an interactive graph.

@@ -1813,74 +1813,321 @@ function _detailRow(label, value, colorVal, colorLabel, bgCard, border, mono=fal
     </div>`;
 }
 
+// ─── PATCH: Replace _buildRiskReasons() in frontend/js/app.js ────────────────
+// Find the existing function _buildRiskReasons(tx, level, score, explanations)
+// and replace it entirely with this version (lines ~1816-1887 in your file).
+// This expands the Risk Analysis panel from 7 factors to 19 factors.
+
 function _buildRiskReasons(tx, level, score, explanations) {
-  const amt   = parseFloat(tx.amount) || 0;
-  const type  = (tx.type||'DEBIT').toUpperCase();
-  const hour  = tx.hour_of_day != null ? parseInt(tx.hour_of_day) : (tx.timestamp ? new Date(tx.timestamp).getHours() : -1);
-  const isNight = tx.is_night != null ? !!tx.is_night : (hour >= 22 || hour <= 5);
-  const isRound = tx.is_round != null ? !!tx.is_round : (amt > 0 && amt % 1000 === 0);
-  const geoSpeed = parseFloat(tx.geo_speed_kmh) || 0;
-  const devices = parseInt(tx.unique_devices_24h) || 1;
-  const flagSet = new Set(explanations.map(e => typeof e === 'string' ? e.toLowerCase() : ''));
+  const amt        = parseFloat(tx.amount) || 0;
+  const type       = (tx.type || 'DEBIT').toUpperCase();
+  const hour       = tx.hour_of_day != null ? parseInt(tx.hour_of_day) : (tx.timestamp ? new Date(tx.timestamp).getHours() : -1);
+  const isNight    = tx.is_night != null ? !!tx.is_night : (hour >= 22 || hour <= 5);
+  const isRound    = tx.is_round != null ? !!tx.is_round : (amt > 0 && amt % 1000 === 0);
+  const geoSpeed   = parseFloat(tx.geo_speed_kmh) || 0;
+  const devices    = parseInt(tx.unique_devices_24h) || 1;
+  const narr       = (tx.narration || '').toLowerCase();
+  const flagSet    = new Set(explanations.map(e => typeof e === 'string' ? e.toLowerCase() : ''));
+
+  // New fields from updated /alerts endpoint
+  const txCount1h        = parseInt(tx.tx_count_1h) || 1;
+  const txCount24h       = parseInt(tx.tx_count_24h) || 1;
+  const isNewReceiver    = !!tx.is_new_receiver;
+  const daysSinceLast    = parseFloat(tx.days_since_last_txn) || 0;
+  const recvUniqSenders  = parseInt(tx.recv_unique_senders) || 1;
+  const isNearThreshold  = !!tx.is_near_threshold;
+  const sameSecCount     = parseInt(tx.same_second_count) || 1;
+  const uniqueRecv1h     = parseInt(tx.unique_recv_1h) || 1;
+  const amountRatio      = parseFloat(tx.amount_ratio) || 1.0;
+  const narrScamFlag     = !!tx.narration_scam_flag;
+  const narrKwCount      = parseInt(tx.narration_kw_count) || 0;
+  const isEscalating     = !!tx.is_escalating;
 
   const reasons = [];
 
-  // 1. Amount check
+  // ── 1. AMOUNT CHECK ────────────────────────────────────────────────────────
   if (amt >= 500000) {
-    reasons.push({ icon:'💰', title:'Very High Amount', detail:`₹${amt.toLocaleString('en-IN')} — transactions above ₹5 lakh are flagged for scrutiny under PMLA guidelines.`, flagged:true, color:'#ef4444' });
+    reasons.push({ icon:'💰', title:'Very High Amount',
+      detail:`₹${amt.toLocaleString('en-IN')} — transactions above ₹5 lakh are flagged for scrutiny under PMLA guidelines.`,
+      flagged:true, color:'#ef4444' });
   } else if (amt >= 100000) {
-    reasons.push({ icon:'💵', title:'High Amount', detail:`₹${amt.toLocaleString('en-IN')} — above ₹1 lakh threshold triggers enhanced monitoring.`, flagged:true, color:'#f59e0b' });
+    reasons.push({ icon:'💵', title:'High Amount',
+      detail:`₹${amt.toLocaleString('en-IN')} — above ₹1 lakh threshold, triggers enhanced monitoring.`,
+      flagged:true, color:'#f59e0b' });
   } else {
-    reasons.push({ icon:'💵', title:'Amount', detail:`₹${amt.toLocaleString('en-IN')} — within normal transaction range.`, flagged:false, color:'#10b981' });
+    reasons.push({ icon:'💵', title:'Amount',
+      detail:`₹${amt.toLocaleString('en-IN')} — within normal transaction range.`,
+      flagged:false, color:'#10b981' });
   }
 
-  // 2. Round amount
+  // ── 2. ROUND AMOUNT PATTERN ────────────────────────────────────────────────
   if (isRound && amt >= 10000) {
-    reasons.push({ icon:'🎯', title:'Round Amount Pattern', detail:'Round amounts (multiples of ₹10,000) are a common structuring indicator in money laundering cases.', flagged:true, color:'#f59e0b' });
+    reasons.push({ icon:'🎯', title:'Round Amount Pattern',
+      detail:'Round amounts (multiples of ₹10,000) are a common structuring indicator in money laundering cases.',
+      flagged:true, color:'#f59e0b' });
   } else {
-    reasons.push({ icon:'🎯', title:'Amount Pattern', detail:'No suspicious rounding pattern detected.', flagged:false, color:'#10b981' });
+    reasons.push({ icon:'🎯', title:'Amount Pattern',
+      detail:'No suspicious rounding pattern detected.',
+      flagged:false, color:'#10b981' });
   }
 
-  // 3. Time of transaction
+  // ── 3. NEAR-THRESHOLD STRUCTURING ─────────────────────────────────────────
+  if (isNearThreshold) {
+    const thresh = amt >= 490000 ? '₹5 lakh' : amt >= 99000 ? '₹1 lakh' : amt >= 49000 ? '₹50K' : '₹10K';
+    reasons.push({ icon:'⚠️', title:'Threshold Structuring',
+      detail:`Amount ₹${amt.toLocaleString('en-IN')} is just below ${thresh} reporting threshold — deliberate structuring pattern (PMLA §3).`,
+      flagged:true, color:'#f59e0b' });
+  } else {
+    reasons.push({ icon:'📊', title:'Threshold Check',
+      detail:'Amount does not appear designed to evade reporting thresholds.',
+      flagged:false, color:'#10b981' });
+  }
+
+  // ── 4. TRANSACTION VELOCITY ───────────────────────────────────────────────
+  if (txCount1h >= 8) {
+    reasons.push({ icon:'⚡', title:'Transaction Velocity',
+      detail:`${txCount1h} transactions from this sender in the last 1 hour — rapid account draining pattern. Possible takeover.`,
+      flagged:true, color:'#ef4444' });
+  } else if (txCount1h >= 5) {
+    reasons.push({ icon:'⚡', title:'Transaction Velocity',
+      detail:`${txCount1h} transactions in 1 hour — elevated velocity above normal UPI usage.`,
+      flagged:true, color:'#f59e0b' });
+  } else {
+    reasons.push({ icon:'⚡', title:'Transaction Velocity',
+      detail:`${txCount1h} transaction(s) in last hour — normal activity level.`,
+      flagged:false, color:'#10b981' });
+  }
+
+  // ── 5. NIGHT-TIME TRANSACTION ─────────────────────────────────────────────
   if (isNight) {
-    reasons.push({ icon:'🌙', title:'Night-time Transaction', detail:`Executed at odd hours (${hour !== -1 ? hour+':00' : 'night'}). Unusual timing is a fraud indicator per RBI advisories.`, flagged:true, color:'#8b5cf6' });
+    reasons.push({ icon:'🌙', title:'Night-time Transaction',
+      detail:`Executed at odd hours (${hour !== -1 ? hour+':00' : 'late night'}). Unusual timing is a fraud indicator per RBI advisories.`,
+      flagged:true, color:'#8b5cf6' });
   } else {
-    reasons.push({ icon:'☀️', title:'Transaction Time', detail:`Normal business hours transaction. No timing anomaly.`, flagged:false, color:'#10b981' });
+    reasons.push({ icon:'☀️', title:'Transaction Time',
+      detail:`Normal business hours. No timing anomaly detected.`,
+      flagged:false, color:'#10b981' });
   }
 
-  // 4. UPI ID check
-  const sender = (tx.sender_id||'').toLowerCase();
-  const receiver = (tx.receiver_id||'').toLowerCase();
-  const unknownIds = sender.includes('account_holder@self') || receiver.includes('payee@upi') || receiver.includes('payer@upi');
-  if (unknownIds) {
-    reasons.push({ icon:'🔗', title:'UPI Identity', detail:'Sender or receiver UPI ID could not be resolved from narration. Identity mapping is incomplete — manual verification needed.', flagged:true, color:'#f59e0b' });
+  // ── 6. FIRST-TIME / NEW RELATIONSHIP ─────────────────────────────────────
+  if (isNewReceiver && amt >= 5000) {
+    reasons.push({ icon:'👤', title:'New Relationship',
+      detail:`First transaction between this sender–receiver pair. High-value first contact is a common OTP/social-engineering fraud pattern.`,
+      flagged:true, color:'#f59e0b' });
   } else {
-    reasons.push({ icon:'🔗', title:'UPI Identity', detail:`Sender: ${tx.sender_id} → Receiver: ${tx.receiver_id}. Both UPI IDs extracted from narration.`, flagged:false, color:'#10b981' });
+    reasons.push({ icon:'👤', title:'Receiver Relationship',
+      detail:'Sender and receiver have a prior transaction history. Established relationship.',
+      flagged:false, color:'#10b981' });
   }
 
-  // 5. Geo speed / impossible travel
+  // ── 7. DORMANT ACCOUNT ACTIVITY ──────────────────────────────────────────
+  if (daysSinceLast > 90 && amt >= 10000) {
+    reasons.push({ icon:'💤', title:'Dormant Account',
+      detail:`Account was inactive for ${Math.round(daysSinceLast)} days and suddenly made a ₹${amt.toLocaleString('en-IN')} transaction — possible account hijack or re-activated mule.`,
+      flagged:true, color:'#ef4444' });
+  } else if (daysSinceLast > 30 && amt >= 20000) {
+    reasons.push({ icon:'💤', title:'Dormant Account',
+      detail:`Account inactive for ${Math.round(daysSinceLast)} days before this high-value transaction — unusual reactivation pattern.`,
+      flagged:true, color:'#f59e0b' });
+  } else {
+    reasons.push({ icon:'💤', title:'Account Activity',
+      detail:'Account shows regular transaction history. No dormancy pattern detected.',
+      flagged:false, color:'#10b981' });
+  }
+
+  // ── 8. MULE ACCOUNT BEHAVIOR ─────────────────────────────────────────────
+  if (recvUniqSenders >= 10) {
+    reasons.push({ icon:'🕸️', title:'Mule Account Behavior',
+      detail:`This receiver has received funds from ${recvUniqSenders} unique senders — classic mule account aggregation pattern. Funds likely being collected for onward transfer.`,
+      flagged:true, color:'#ef4444' });
+  } else if (recvUniqSenders >= 5) {
+    reasons.push({ icon:'🕸️', title:'Mule Account Behavior',
+      detail:`Receiver has ${recvUniqSenders} unique senders — elevated aggregation. Monitor for rapid forwarding activity.`,
+      flagged:true, color:'#f59e0b' });
+  } else {
+    reasons.push({ icon:'🕸️', title:'Receiver Network',
+      detail:`Receiver has ${recvUniqSenders} known sender(s) — normal network size.`,
+      flagged:false, color:'#10b981' });
+  }
+
+  // ── 9. RAPID RECEIVER ROTATION ───────────────────────────────────────────
+  if (uniqueRecv1h >= 6) {
+    reasons.push({ icon:'🔄', title:'Receiver Rotation',
+      detail:`Sender contacted ${uniqueRecv1h} different receivers in 1 hour — rapid dispersal to multiple mule accounts. Classic layering pattern.`,
+      flagged:true, color:'#ef4444' });
+  } else if (uniqueRecv1h >= 4) {
+    reasons.push({ icon:'🔄', title:'Receiver Rotation',
+      detail:`${uniqueRecv1h} unique receivers in 1 hour — above normal UPI distribution pattern.`,
+      flagged:true, color:'#f59e0b' });
+  } else {
+    reasons.push({ icon:'🔄', title:'Receiver Pattern',
+      detail:'No rapid receiver rotation detected.',
+      flagged:false, color:'#10b981' });
+  }
+
+  // ── 10. BOT-LIKE / SAME-SECOND BURST ─────────────────────────────────────
+  if (sameSecCount >= 3) {
+    reasons.push({ icon:'🤖', title:'Bot-like Pattern',
+      detail:`${sameSecCount} transactions in the exact same second — machine-generated / scripted fraud tool activity. No human can do this manually.`,
+      flagged:true, color:'#ef4444' });
+  } else {
+    reasons.push({ icon:'🤖', title:'Bot Detection',
+      detail:'Transaction timing appears human-generated. No bot-like burst detected.',
+      flagged:false, color:'#10b981' });
+  }
+
+  // ── 11. AMOUNT DEVIATION (vs user's own history) ─────────────────────────
+  if (amountRatio >= 10) {
+    reasons.push({ icon:'📈', title:'Abnormal Amount Spike',
+      detail:`This amount is ${amountRatio.toFixed(1)}× above this user's 30-day average — extreme deviation. Possible account compromise.`,
+      flagged:true, color:'#ef4444' });
+  } else if (amountRatio >= 5) {
+    reasons.push({ icon:'📈', title:'Amount Deviation',
+      detail:`Amount is ${amountRatio.toFixed(1)}× the user's typical transaction size — significant spike from baseline.`,
+      flagged:true, color:'#f59e0b' });
+  } else {
+    reasons.push({ icon:'📈', title:'Amount Baseline',
+      detail:`Amount is ${amountRatio.toFixed(1)}× the user's average — within normal range.`,
+      flagged:false, color:'#10b981' });
+  }
+
+  // ── 12. IMPOSSIBLE TRAVEL / GEO-VELOCITY ─────────────────────────────────
   if (geoSpeed > 500) {
-    reasons.push({ icon:'📍', title:'Impossible Travel Detected', detail:`Transaction velocity: ${geoSpeed.toFixed(0)} km/h between locations — physically impossible. Strong fraud indicator.`, flagged:true, color:'#ef4444' });
+    reasons.push({ icon:'📍', title:'Impossible Travel Detected',
+      detail:`Transaction velocity ${geoSpeed.toFixed(0)} km/h between locations — physically impossible. Strong evidence of account sharing or SIM swap fraud.`,
+      flagged:true, color:'#ef4444' });
   } else if (geoSpeed > 100) {
-    reasons.push({ icon:'📍', title:'Suspicious Location Speed', detail:`Movement speed of ${geoSpeed.toFixed(0)} km/h between consecutive transactions is unusually high.`, flagged:true, color:'#f59e0b' });
+    reasons.push({ icon:'📍', title:'Suspicious Location Speed',
+      detail:`Movement speed of ${geoSpeed.toFixed(0)} km/h between consecutive transactions — unusually fast travel.`,
+      flagged:true, color:'#f59e0b' });
   } else {
-    reasons.push({ icon:'📍', title:'Location', detail:`${tx.location || 'India'} — no impossible travel detected.`, flagged:false, color:'#10b981' });
+    reasons.push({ icon:'📍', title:'Location',
+      detail:`${tx.location || 'India'} — no impossible travel detected.`,
+      flagged:false, color:'#10b981' });
   }
 
-  // 6. Device count
+  // ── 13. MULTIPLE DEVICES ─────────────────────────────────────────────────
   if (devices > 3) {
-    reasons.push({ icon:'📱', title:'Multiple Devices', detail:`${devices} different devices used in 24 hours — possible account takeover or shared fraud device.`, flagged:true, color:'#ef4444' });
+    reasons.push({ icon:'📱', title:'Multiple Devices',
+      detail:`${devices} different devices used in 24 hours — possible account takeover, SIM swap, or shared fraud device ring.`,
+      flagged:true, color:'#ef4444' });
+  } else if (devices > 1) {
+    reasons.push({ icon:'📱', title:'Device Change',
+      detail:`${devices} devices used in 24h — monitor for device switching pattern.`,
+      flagged:true, color:'#f59e0b' });
   } else {
-    reasons.push({ icon:'📱', title:'Device', detail:`${tx.device_id || 'stmt_import'} — ${devices > 1 ? devices + ' devices in 24h' : 'single device, normal'}.`, flagged:false, color:'#10b981' });
+    reasons.push({ icon:'📱', title:'Device',
+      detail:`${tx.device_id || 'stmt_import'} — single device, normal usage.`,
+      flagged:false, color:'#10b981' });
   }
 
-  // 7. Narration pattern
-  const narr = (tx.narration||'').toLowerCase();
-  const suspNarr = ['court order','freeze','seize','stay order','attachment','gambling','casino','betting','lottery'].some(k => narr.includes(k));
-  if (suspNarr) {
-    reasons.push({ icon:'📄', title:'Suspicious Narration', detail:`Narration contains keywords associated with court orders, freezing orders, or gambling activity — requires legal review.`, flagged:true, color:'#ef4444' });
+  // ── 14. NARRATION / SCAM KEYWORDS ────────────────────────────────────────
+  const suspLegal = ['court order','freeze','seize','stay order','attachment'].some(k => narr.includes(k));
+  const suspGamble = ['gambling','casino','betting','lottery','prize','lucky draw'].some(k => narr.includes(k));
+  const suspInvest = ['crypto','bitcoin','forex','trading','invest','return','scheme'].filter(k => narr.includes(k));
+
+  if (suspLegal) {
+    reasons.push({ icon:'⚖️', title:'Legal Order Narration',
+      detail:'Narration references court orders, freeze orders, or attachment — requires immediate legal review.',
+      flagged:true, color:'#ef4444' });
+  } else if (suspGamble) {
+    reasons.push({ icon:'🎰', title:'Gambling Keywords',
+      detail:'Narration contains gambling/lottery keywords — possible proceeds of gambling activity.',
+      flagged:true, color:'#ef4444' });
+  } else if (narrScamFlag && narrKwCount >= 2) {
+    reasons.push({ icon:'📄', title:'Suspicious Narration',
+      detail:`Narration contains ${narrKwCount} scam-related keywords — possible advance fee, investment, or phishing scam.`,
+      flagged:true, color:'#f59e0b' });
+  } else if (suspInvest.length >= 1) {
+    reasons.push({ icon:'💹', title:'Investment Scheme Keywords',
+      detail:`Narration references investment/crypto terms (${suspInvest.join(', ')}) — possible investment fraud.`,
+      flagged:true, color:'#f59e0b' });
   } else {
-    reasons.push({ icon:'📄', title:'Narration Pattern', detail:'No suspicious keywords detected in transaction narration.', flagged:false, color:'#10b981' });
+    reasons.push({ icon:'📄', title:'Narration Pattern',
+      detail:'No suspicious keywords detected in transaction narration.',
+      flagged:false, color:'#10b981' });
+  }
+
+  // ── 15. ESCALATING AMOUNT PATTERN ────────────────────────────────────────
+  if (isEscalating && amt >= 10000) {
+    reasons.push({ icon:'📉', title:'Escalating Amounts',
+      detail:'Transaction amounts from this sender are progressively increasing — grooming pattern used in advance-fee and investment scams.',
+      flagged:true, color:'#f59e0b' });
+  } else {
+    reasons.push({ icon:'📉', title:'Amount Escalation',
+      detail:'No escalating amount pattern detected from this sender.',
+      flagged:false, color:'#10b981' });
+  }
+
+  // ── 16. UPI IDENTITY CHECK ────────────────────────────────────────────────
+  const sender = (tx.sender_id || '').toLowerCase();
+  const receiver = (tx.receiver_id || '').toLowerCase();
+  const unknownIds = sender.includes('account_holder@self') || receiver.includes('payee@upi') || receiver.includes('payer@upi');
+  const suspHandle = ['fraud','fake','test','hack','mule','temp','anon'].some(k => sender.includes(k) || receiver.includes(k));
+
+  if (suspHandle) {
+    reasons.push({ icon:'🔗', title:'Suspicious UPI Handle',
+      detail:`UPI ID contains suspicious keyword — possible synthetic mule account. Manual KYC verification required.`,
+      flagged:true, color:'#ef4444' });
+  } else if (unknownIds) {
+    reasons.push({ icon:'🔗', title:'UPI Identity',
+      detail:'Sender or receiver UPI ID could not be resolved from narration — identity mapping incomplete. Manual verification needed.',
+      flagged:true, color:'#f59e0b' });
+  } else {
+    reasons.push({ icon:'🔗', title:'UPI Identity',
+      detail:`Sender: ${tx.sender_id} → Receiver: ${tx.receiver_id}. Both UPI IDs resolved.`,
+      flagged:false, color:'#10b981' });
+  }
+
+  // ── 17. ML ANOMALY INDICATOR (from explanation flags) ────────────────────
+  const hasMLFlag = explanations.some(e => typeof e === 'string' && e.includes('[G01'));
+  const hasBehavFlag = explanations.some(e => typeof e === 'string' && (e.includes('[G02') || e.includes('[G03') || e.includes('[G04')));
+
+  if (hasMLFlag) {
+    reasons.push({ icon:'🧠', title:'ML Anomaly Detected',
+      detail:'Isolation Forest model flagged this transaction as a statistical anomaly across multiple feature dimensions — not explainable by a single rule.',
+      flagged:true, color:'#8b5cf6' });
+  } else if (hasBehavFlag) {
+    reasons.push({ icon:'🧠', title:'Behavioral Anomaly',
+      detail:'Behavioral analytics detected a Z-score deviation or peer-group mismatch — transaction is statistically unusual for this account.',
+      flagged:true, color:'#8b5cf6' });
+  } else {
+    reasons.push({ icon:'🧠', title:'ML / Behavioral Check',
+      detail:'No machine learning or behavioral anomalies detected for this transaction.',
+      flagged:false, color:'#10b981' });
+  }
+
+  // ── 18. GRAPH NETWORK RISK (from explanation flags) ──────────────────────
+  const hasGraphFlag = explanations.some(e => typeof e === 'string' && e.includes('[F0'));
+  const hasLayeringFlag = explanations.some(e => typeof e === 'string' && e.includes('LAYERING'));
+
+  if (hasLayeringFlag) {
+    reasons.push({ icon:'🕸️', title:'Money Layering (Graph)',
+      detail:'Network graph analysis detected multi-hop fund transfers through intermediary accounts — PMLA Section 3 money laundering layering pattern.',
+      flagged:true, color:'#ef4444' });
+  } else if (hasGraphFlag) {
+    reasons.push({ icon:'🕸️', title:'Network Risk',
+      detail:'Graph link analysis flagged this node — connected to suspicious accounts in the transaction network.',
+      flagged:true, color:'#f59e0b' });
+  } else {
+    reasons.push({ icon:'🕸️', title:'Network Analysis',
+      detail:'No suspicious network connections detected for this transaction pair.',
+      flagged:false, color:'#10b981' });
+  }
+
+  // ── 19. RISK SCORE BREAKDOWN ─────────────────────────────────────────────
+  const sb = tx.score_breakdown || {};
+  const hasBreakdown = sb.rules !== undefined;
+  if (score >= 55 && hasBreakdown) {
+    const dominant = Object.entries({ Rules: sb.rules||0, Graph: sb.graph||0, ML: sb.ml||0, Behavioral: sb.behavioral||0 })
+      .sort((a,b) => b[1]-a[1])[0];
+    reasons.push({ icon:'🔢', title:'Risk Score Breakdown',
+      detail:`Final: ${score.toFixed(1)}/100 — Rules: ${(sb.rules||0).toFixed(1)} · Graph: ${(sb.graph||0).toFixed(1)} · ML: ${(sb.ml||0).toFixed(1)} · Behavioral: ${(sb.behavioral||0).toFixed(1)}. Primary driver: ${dominant[0]}.`,
+      flagged:true, color:'#ef4444' });
+  } else if (hasBreakdown) {
+    reasons.push({ icon:'🔢', title:'Risk Score Breakdown',
+      detail:`Score ${score.toFixed(1)}/100 — Rules: ${(sb.rules||0).toFixed(1)} · Graph: ${(sb.graph||0).toFixed(1)} · ML: ${(sb.ml||0).toFixed(1)} · Behavioral: ${(sb.behavioral||0).toFixed(1)}.`,
+      flagged:false, color:'#10b981' });
   }
 
   return reasons;

@@ -3,8 +3,71 @@ cd /d "%~dp0"
 title UPI Fraud Pattern Analyzer Launcher
 color 0B
 
+:: ------------------------------------
+::      DEVELOPER INTRO ANIMATION
+:: ------------------------------------
+cls
+echo.
+echo.
+echo.
+echo.
+echo.
+echo                    Initializing...
+timeout /t 1 /nobreak >nul
+
+cls
+echo.
+echo.
+echo.
+echo.
+echo.
+echo            [ Loading Forensics Engine... ]
+timeout /t 1 /nobreak >nul
+
+cls
+color 0A
+echo.
+echo.
+echo  ============================================================
+echo.
+echo         ____  _____   _____ _____ _
+echo        ^|    ^|   __^|  ^|  ^|  ^|   __^| ^|
+echo        ^|  ^|  ^|   __^|  ^|  ^|  ^|   __^| ^|__
+echo        ^|____/^|_____^|  \___/ ^|_____^|____^|
+echo.
+echo         FORENSICS ENGINE v2.0
+echo  ============================================================
+timeout /t 2 /nobreak >nul
+
+cls
+color 0B
+echo.
+echo.
+echo  ==============================================================
+echo.
+echo        ***  UPI FRAUD PATTERN ANALYZER  ***
+echo.
+echo    A.E.G.I.S -- Advanced Forensics Intelligence System
+echo.
+echo  ==============================================================
+timeout /t 1 /nobreak >nul
+echo.
+echo            Developed by
+timeout /t 1 /nobreak >nul
+echo.
+color 0E
+echo      ***   A B H I S H E K   A G R A W A L   ***
+color 0B
+timeout /t 1 /nobreak >nul
+echo.
+echo  ==============================================================
+echo.
+timeout /t 2 /nobreak >nul
+
+cls
+color 0B
 echo ======================================================================
-echo          ⚡  UPI FRAUD PATTERN ANALYZER FORENSICS LAUNCHER  ⚡
+echo        ***  UPI FRAUD PATTERN ANALYZER FORENSICS LAUNCHER  ***
 echo ======================================================================
 echo.
 
@@ -28,7 +91,7 @@ pause
 exit /b 1
 
 :python_ok
-echo [✓] Python is available.
+echo [OK] Python is available.
 echo.
 
 :: 1b. Identify and set virtual environment python path
@@ -38,7 +101,7 @@ if not exist "%~dp0.venv\Scripts\activate.bat" goto check_venv
 echo [*] Virtual environment (.venv) detected.
 call "%~dp0.venv\Scripts\activate.bat"
 set "PY_EXE=%~dp0.venv\Scripts\python.exe"
-echo [✓] Virtual environment activated.
+echo [OK] Virtual environment activated.
 echo.
 goto check_venv_done
 
@@ -48,7 +111,7 @@ if not exist "%~dp0venv\Scripts\activate.bat" goto check_venv_done
 echo [*] Virtual environment (venv) detected.
 call "%~dp0venv\Scripts\activate.bat"
 set "PY_EXE=%~dp0venv\Scripts\python.exe"
-echo [✓] Virtual environment activated.
+echo [OK] Virtual environment activated.
 echo.
 
 :check_venv_done
@@ -70,11 +133,11 @@ echo     Attempting to run the server anyway...
 goto start_server
 
 :install_ok
-echo [✓] All dependencies installed successfully.
+echo [OK] All dependencies installed successfully.
 goto start_server
 
 :dependencies_ok
-echo [✓] All dependencies are already installed. Skipping slow download check!
+echo [OK] All dependencies are already installed. Skipping slow download check!
 cd backend
 
 :start_server
@@ -95,7 +158,7 @@ echo [*] Launching your default browser...
 start http://127.0.0.1:8000/index.html
 echo.
 echo ======================================================================
-echo [✓] SUCCESS: UPI Fraud Pattern Analyzer is running!
+echo [OK] SUCCESS: UPI Fraud Pattern Analyzer is running!
 echo     - Backend and Static UI: http://127.0.0.1:8000
 echo     - Close this window or the backend console window to stop.
 echo ======================================================================

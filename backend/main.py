@@ -363,6 +363,11 @@ def stats():
 
 
 # ─── Alerts ───────────────────────────────────────────────────────────────────
+# ─── PATCH: Replace the /alerts endpoint in backend/main.py ──────────────────
+# Find the existing @app.get("/alerts") block and replace it with this entire block.
+# This adds 12 new fields to the response so the frontend Risk Analysis panel
+# can display 19 factors instead of 7.
+
 @app.get("/alerts")
 def alerts(risk_level: str = None, limit: int = 200):
     if cache["flagged"] is None:
@@ -373,22 +378,62 @@ def alerts(risk_level: str = None, limit: int = 200):
     out = []
     for _, r in df.head(limit).iterrows():
         out.append({
-            "transaction_id": r['transaction_id'],
-            "sender_id":      r['sender_id'],
-            "receiver_id":    r['receiver_id'],
-            "amount":         round(float(r['amount']), 2),
-            "timestamp":      _safe_ts(r.get('timestamp')),
-            "risk_score":     round(float(r['final_risk_score']), 1),
-            "risk_level":     r['risk_level'],
-            "explanation":    r['explanation'],
-            "location":       r.get('location', ''),
-            "device_id":      r.get('device_id', ''),
-            "hour_of_day":    int(r.get('hour_of_day', 0)),
-            "is_night":       bool(r.get('is_night_transaction', 0)),
-            "is_round":       bool(r.get('is_round_amount', 0)),
+            # ── Original fields (keep as-is) ──────────────────────────────────
+            "transaction_id":       r['transaction_id'],
+            "sender_id":            r['sender_id'],
+            "receiver_id":          r['receiver_id'],
+            "amount":               round(float(r['amount']), 2),
+            "timestamp":            _safe_ts(r.get('timestamp')),
+            "risk_score":           round(float(r['final_risk_score']), 1),
+            "risk_level":           r['risk_level'],
+            "explanation":          r['explanation'],
+            "location":             r.get('location', ''),
+            "device_id":            r.get('device_id', ''),
+            "hour_of_day":          int(r.get('hour_of_day', 0)),
+            "is_night":             bool(r.get('is_night_transaction', 0)),
+            "is_round":             bool(r.get('is_round_amount', 0)),
             "is_impossible_travel": bool(r.get('is_impossible_travel', 0)),
-            "geo_speed_kmh":  round(float(r.get('geo_speed_kmh', 0)), 1),
-            "unique_devices_24h": int(r.get('unique_devices_24h', 1)),
+            "geo_speed_kmh":        round(float(r.get('geo_speed_kmh', 0)), 1),
+            "unique_devices_24h":   int(r.get('unique_devices_24h', 1)),
+
+            # ── NEW fields for expanded Risk Analysis panel ────────────────────
+            # 1. Velocity — how many txns this sender did in last 1 hour
+            "tx_count_1h":          int(r.get('tx_count_1h', 1)),
+
+            # 2. Structuring — how many txns in 24h (combine with amount check in JS)
+            "tx_count_24h":         int(r.get('tx_count_24h', 1)),
+
+            # 3. New receiver flag (first-time relationship)
+            "is_new_receiver":      bool(r.get('is_new_receiver', False)),
+
+            # 4. Dormant account — days since last transaction before this one
+            "days_since_last_txn":  round(float(r.get('days_since_last_txn', 0)), 1),
+
+            # 5. Mule account — how many unique senders sent TO this receiver
+            "recv_unique_senders":  int(r.get('recv_unique_senders', 1)),
+
+            # 6. Near-threshold structuring flag (just below ₹10K/₹50K/₹1L/₹5L)
+            "is_near_threshold":    bool(r.get('is_near_threshold', False)),
+
+            # 7. Bot-like pattern — transactions in the same second burst
+            "same_second_count":    int(r.get('same_second_count', 1)),
+
+            # 8. Rapid receiver rotation — unique receivers in 1 hour
+            "unique_recv_1h":       int(r.get('unique_recv_1h', 1)),
+
+            # 9. Amount deviation ratio vs user's own 30-day average
+            "amount_ratio":         round(float(r.get('amount_ratio', 1.0)), 1),
+
+            # 10. Narration scam keyword flag
+            "narration_scam_flag":  bool(r.get('narration_scam_flag', False)),
+            "narration_kw_count":   int(r.get('narration_kw_count', 0)),
+            "narration":            str(r.get('narration', '')),
+
+            # 11. Score breakdown for panel sub-scores
+            "score_breakdown":      r.get('score_breakdown', {}),
+
+            # 12. Escalating amount pattern
+            "is_escalating":        bool(r.get('is_escalating', False)),
         })
     return {"alerts": out, "count": len(out)}
 
