@@ -113,7 +113,7 @@ function toast(msg, type='info') {
 // Fetch Admin Data
 async function loadAdminData() {
     try {
-        const response = await fetch('http://127.0.0.1:8000/admin/uploads', {
+        const response = await fetch(`${window.location.origin}/admin/uploads`, {
             headers: Auth.getAuthHeaders()
         });
         const data = await response.json();
@@ -129,7 +129,7 @@ async function loadAdminData() {
                     <td>${f.original_filename}</td>
                     <td><span class="badge ${f.file_type.toUpperCase() === 'PDF' ? 'CRITICAL' : 'MEDIUM'}">${f.file_type.toUpperCase()}</span></td>
                     <td>
-                        <a href="http://127.0.0.1:8000/admin/download/${f.stored_filename}" class="btn btn-primary" style="padding: 6px 12px; font-size: 12px;" target="_blank">
+                        <a href="${window.location.origin}/admin/download/${f.stored_filename}" class="btn btn-primary" style="padding: 6px 12px; font-size: 12px;" target="_blank">
                             <i class="fas fa-download"></i> Download
                         </a>
                     </td>

@@ -1,6 +1,6 @@
 const Auth = {
     // API endpoint root
-    apiRoot: 'http://127.0.0.1:8000',
+    apiRoot: window.location.origin,
 
     // Register a new officer
     async register(username, password) {
